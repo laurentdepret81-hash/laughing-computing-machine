@@ -370,6 +370,13 @@ class GameEngine:
             cost = 2
             if agent.stamina >= cost:
                 agent.stamina -= cost
+                
+                # Context-Aware Reward Calculation
+                shout_reward, context_valid = self._check_shout_context(agent, action)
+                
+                reward += shout_reward
+                agent.reward_shout += shout_reward
+                
                 kill_event = {
                     'type': 'shout',
                     'x': agent.x,
@@ -377,9 +384,6 @@ class GameEngine:
                     'agent_id': agent.id,
                     'shout_type': action
                 }
-
-                reward += 0.1  # Buffed to 0.1 (Meaningful communication)
-                agent.reward_shout += 0.1
             else:
                 reward -= 0.1 # Penalty for trying to shout without stamina
         # Healer Passive: Heal Nearby Allies
@@ -525,10 +529,73 @@ class GameEngine:
             x1, y1, x2, y2 (int): Two positions
             
         Returns:
-            int: Toro idal distance
+            int: Toroidal distance
         """
         dx = abs(x2 - x1)
         dy = abs(y2 - y1)
         dx = min(dx, GRID_SIZE - dx)
         dy = min(dy, GRID_SIZE - dy)
         return dx + dy
+
+    def _check_shout_context(self, agent: Agent, shout_type: int) -> Tuple[float, bool]:
+        """
+        Verify if a shout is relevant and heard.
+        
+        Args:
+            agent (Agent): Shouting agent
+            shout_type (int): Type of shout
+            
+        Returns:
+            Tuple[float, bool]: (Reward, IsValid)
+        """
+        # 1. Check Audience (Is anyone listening?)
+        nearby_entities = self.spatial_grid.get_entities_in_range(agent.x, agent.y, COMM_AUDIBLE_RANGE)
+        has_audience = False
+        for entity in nearby_entities:
+            if isinstance(entity, Agent) and entity is not agent and entity.alive:
+                has_audience = True
+                break
+        
+        if not has_audience:
+            return REWARD_SHOUT_ISOLATED, False
+
+        # 2. Check Context (Is the shout true/useful?)
+        context_valid = False
+        
+        if shout_type == ACTION_CRI_DANGER:
+            # Valid if Predator in Vision
+            view_entities = self.spatial_grid.get_entities_in_range(agent.x, agent.y, VISION_RANGE)
+            for entity in view_entities:
+                if isinstance(entity, Predator) and entity.alive:
+                    context_valid = True
+                    break
+                    
+        elif shout_type == ACTION_CRI_HEAL:
+            # Valid if injured OR is a Healer advertising
+            if agent.hp < (agent.max_hp * 0.5):
+                context_valid = True
+            elif agent.role == ROLE_HEALER:
+                context_valid = True
+                
+        elif shout_type == ACTION_CRI_POTION:
+            # Valid if Potion nearby
+            # Note: TILE_POTION_XX are in env.grid. We check nearby tiles.
+            # Grid check is efficient around agent
+            r = VISION_RANGE
+            x_min, x_max = agent.x - r, agent.x + r
+            y_min, y_max = agent.y - r, agent.y + r
+            
+            for tx in range(x_min, x_max + 1):
+                for ty in range(y_min, y_max + 1):
+                    nx, ny = tx % GRID_SIZE, ty % GRID_SIZE
+                    tile = self.env.grid[nx, ny]
+                    if tile in [TILE_POTION_HEALTH, TILE_POTION_ENERGY, TILE_POTION_MAGIC]:
+                        context_valid = True
+                        break
+                if context_valid: break
+
+        if context_valid:
+            return REWARD_SHOUT_SUCCESS, True
+        else:
+            return REWARD_SHOUT_FAIL, False
+

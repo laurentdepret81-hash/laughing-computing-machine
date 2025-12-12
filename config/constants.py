@@ -11,7 +11,7 @@ from collections import namedtuple
 # DISPLAY SETTINGS
 # ==========================================
 GRID_SIZE = 100
-CELL_SIZE = 12
+CELL_SIZE = 12       # Reverted to 12 to fit screen
 GRID_PIXEL_SIZE = GRID_SIZE * CELL_SIZE # 1200
 UI_WIDTH = 900
 WINDOW_WIDTH = GRID_PIXEL_SIZE + UI_WIDTH
@@ -151,6 +151,14 @@ POTION_STAMINA_AMOUNT = 30   # Stamina restored by Blue Potion
 POTION_MAGIC_AMOUNT = 2      # Magic Power gained by Purple Potion (Buffed from 1)
 SWORD_DAMAGE_BASE = 18       # Base damage for Sword (Buffed from 14 for 2-shot potential)
 HEALER_PASSIVE_BASE_HEAL = 8 # Base HP restored by Healer passive
+
+# ==========================================
+# COMMUNICATION
+# ==========================================
+COMM_AUDIBLE_RANGE = 15      # Max distance to hear a shout (Tiles)
+REWARD_SHOUT_SUCCESS = 0.3   # Reward for useful, heard communication
+REWARD_SHOUT_FAIL = -0.05    # Penalty for useless/wrong context shout
+REWARD_SHOUT_ISOLATED = -0.1 # Penalty for shouting to no one
 
 # ==========================================
 # SEASONS SYSTEM

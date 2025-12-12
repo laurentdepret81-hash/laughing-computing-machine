@@ -564,7 +564,7 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
     col1_y += h_legend + 10
 
     # Game Rules Card - 2 columns layout
-    h_rules = 175  # Reduced height with 2-column layout
+    h_rules = 220  # Increased from 175 to fix overflow
     draw_card_dynamic(col1_x, col1_y, col_width, h_rules, "Game Rules")
     
     rules = [
@@ -586,7 +586,7 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
         ("- Resources: +10 (+10 Scout)", (255, 255, 50)),
         ("- Magic Potion: +20 (+50 Healer)", (50, 255, 50)),
         (f"- Healer Aura: +20 per Ally", (50, 255, 50)),
-        ("- Shout: +0.1 (No Spam)", (180, 180, 180)),
+        ("- Shout: +0.3 (Success) / -0.1 (Fail)", (180, 180, 180)),
         ("- Survival: +0.2/step", (180, 180, 180)),
         ("- Wall hit: -0.1", (180, 180, 180)),
         ("- Death: -100", (180, 180, 180))
