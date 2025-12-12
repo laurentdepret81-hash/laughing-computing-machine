@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Game Data (Generated)
+training_stats.csv
+brain_log.txt
+training_report.html
+analysis_plots/
+
+# Models (Large binary files)
+assets/models/*.pth
+
+# Local Environment
+.env
+.venv
+env/
+venv/
+.vscode/
+.idea/
