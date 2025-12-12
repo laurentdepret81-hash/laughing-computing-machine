@@ -504,9 +504,9 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
     
     explanation_lines = [
         ("Sp: Balanced (Baseline, 10 Preds)", (100, 255, 100)),
-        ("Su: Scarce (-50% Wood, -40% Potions, 10 Preds)", (255, 200, 50)),
-        ("Au: Abundant (+40% Wood, +100% Potions, 5 Preds)", (255, 150, 50)),
-        ("Wi: Survival (-60% Wood, -47% Time, 8 Preds)", (150, 200, 255))
+        ("Su: Heat (Rare Potions, 10 Preds)", (255, 200, 50)),
+        ("Au: Abundant (+33% Wood, +100% Potions, 8 Preds)", (255, 150, 50)),
+        ("Wi: Survival (-33% Wood, -47% Time, 8 Preds)", (150, 200, 255))
     ]
     
     for i, (text, color) in enumerate(explanation_lines):
@@ -581,13 +581,13 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
         ("- MAG: Wand Dmg + Heal (Healer)", (200, 200, 200)),
         ("REWARDS (COLLECTIVE):", (255, 255, 0)),
         ("- Team Share: 1% of ALL rewards!", (100, 255, 100)),
-        ("- Predator Kill: +300 (+100 War)", (255, 100, 100)),
-        ("- Warrior Hit: +20 (Aggression)", (255, 100, 100)),
-        ("- Scout Bonus: +2 per Resource", (255, 255, 50)),
-        ("- Healer Bonus: +20 per Magic", (50, 255, 50)),
-        (f"- Healer Heal: +10 per Ally healed", (50, 255, 50)),
-        ("- Shout: +0.01 (No Spam)", (180, 180, 180)),
-        ("- Survival: +0.1/step", (180, 180, 180)),
+        ("- Predator Kill: +500 (+200 War)", (255, 100, 100)),
+        ("- Predator Hit: +40 (Aggression)", (255, 100, 100)),
+        ("- Resources: +10 (+10 Scout)", (255, 255, 50)),
+        ("- Magic Potion: +20 (+50 Healer)", (50, 255, 50)),
+        (f"- Healer Aura: +20 per Ally", (50, 255, 50)),
+        ("- Shout: +0.1 (No Spam)", (180, 180, 180)),
+        ("- Survival: +0.2/step", (180, 180, 180)),
         ("- Wall hit: -0.1", (180, 180, 180)),
         ("- Death: -100", (180, 180, 180))
     ]
