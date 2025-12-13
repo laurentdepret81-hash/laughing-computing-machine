@@ -4,13 +4,13 @@ __pycache__/
 *$py.class
 
 # Game Data (Generated)
-training_stats.csv
-brain_log.txt
-training_report.html
-analysis_plots/
+# training_stats.csv
+# brain_log.txt
+# training_report.html
+# analysis_plots/
 
 # Models (Large binary files)
-assets/models/*.pth
+# assets/models/*.pth
 
 # Local Environment
 .env
