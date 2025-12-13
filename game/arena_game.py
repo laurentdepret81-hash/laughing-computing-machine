@@ -19,7 +19,10 @@ from config.constants import (
     TARGET_UPDATE, TRAIN_FREQUENCY, TRAIN_FREQUENCY_TURBO,
     device, Transition, VISION_RANGE, SEASON_CYCLE,
     MIN_GENS_PER_SEASON, MAX_GENS_PER_SEASON,
-    ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION
+    ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION,
+    ROLE_WARRIOR, ROLE_SCOUT, ROLE_HEALER,
+    WEAPON_SWORD, WEAPON_BOW, WEAPON_WAND,
+    ACTION_UP, ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT, ACTION_ATTACK, ACTION_WAIT
 )
 from ai import DQN, ReplayMemory, Trainer
 from environment import Environment
@@ -627,6 +630,137 @@ class ArenaGame:
         
         # Save statistics
         self.save_statistics()
+    
+    def save_statistics(self) -> None:
+        """
+        Calculates and saves detailed statistics to training_stats.csv.
+        Resolves AttributeError by implementing the missing method.
+        """
+        import csv
+        from datetime import datetime
+        
+        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        csv_path = os.path.join(base_path, "training_stats.csv")
+        file_exists = os.path.exists(csv_path)
+        
+        # 1. Calculate Aggregated Metrics
+        
+        # Loss
+        avg_loss = self.gen_loss_history[-1] if self.gen_loss_history else 0
+        
+        # CV (Coefficient of Variation)
+        cv = 0.0
+        if len(self.engine.season_rewards_window) >= 2:
+            rewards = list(self.engine.season_rewards_window)
+            if np.mean(rewards) != 0:
+                cv = np.std(rewards) / abs(np.mean(rewards))
+        
+        # Class Stats
+        warriors = [a for a in self.engine.agents if a.role == ROLE_WARRIOR]
+        scouts = [a for a in self.engine.agents if a.role == ROLE_SCOUT]
+        healers = [a for a in self.engine.agents if a.role == ROLE_HEALER]
+        
+        alive_war = sum(1 for a in warriors if a.alive)
+        alive_sco = sum(1 for a in scouts if a.alive)
+        alive_hea = sum(1 for a in healers if a.alive)
+        
+        # Helper for averages
+        def safe_avg(lst, attr_func):
+            if not lst: return 0.0
+            return sum(attr_func(a) for a in lst) / len(lst)
+            
+        avg_reward_war = safe_avg(warriors, lambda a: a.total_reward)
+        avg_reward_sco = safe_avg(scouts, lambda a: a.total_reward)
+        avg_reward_hea = safe_avg(healers, lambda a: a.total_reward)
+        
+        avg_rew_heal_hea = safe_avg(healers, lambda a: a.reward_healing)
+        avg_rew_combat_war = safe_avg(warriors, lambda a: a.reward_combat)
+        avg_rew_res_sco = safe_avg(scouts, lambda a: a.reward_resource)
+        
+        # Weapon Kills (Current Gen)
+        kills_sword = sum(a.kills_by_type[WEAPON_SWORD] for a in self.engine.agents)
+        kills_bow = sum(a.kills_by_type[WEAPON_BOW] for a in self.engine.agents)
+        kills_wand = sum(a.kills_by_type[WEAPON_WAND] for a in self.engine.agents)
+        
+        # Action Distribution (%)
+        total_actions = sum(self.action_counts.values())
+        if total_actions == 0: total_actions = 1
+        
+        move_acts = sum(self.action_counts.get(i, 0) for i in [ACTION_UP, ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT])
+        attack_acts = self.action_counts.get(ACTION_ATTACK, 0)
+        wait_acts = self.action_counts.get(ACTION_WAIT, 0)
+        shout_acts = sum(self.action_counts.get(i, 0) for i in [ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION])
+        
+        act_move_pct = (move_acts / total_actions) * 100
+        act_attack_pct = (attack_acts / total_actions) * 100
+        act_wait_pct = (wait_acts / total_actions) * 100
+        act_shout_pct = (shout_acts / total_actions) * 100
+        
+        # Resources
+        total_wood = sum(a.wood for a in self.engine.agents)
+        total_iron = sum(a.iron for a in self.engine.agents)
+        
+        # Create Row Data
+        row_data = {
+            'Generation': self.generation,
+            'Loss': f"{avg_loss:.5f}",
+            'AvgReward': f"{self.reward_history[-1]:.2f}" if self.reward_history else "0.00",
+            'Timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            'Season': self.engine.current_season,
+            'Epsilon': f"{self.trainer.get_epsilon():.4f}",
+            'Kills': self.engine.current_gen_kills,
+            'CV': f"{cv:.4f}",
+            'Gen/h': f"{self.cycles_per_hour:.1f}",
+            
+            # Class Survival
+            'Alive_War': alive_war,
+            'Alive_Sco': alive_sco,
+            'Alive_Hea': alive_hea,
+            
+            # Class Rewards (General)
+            'AvgReward_War': f"{avg_reward_war:.2f}",
+            'AvgReward_Sco': f"{avg_reward_sco:.2f}",
+            'AvgReward_Hea': f"{avg_reward_hea:.2f}",
+            
+            # Weapon Efficiency
+            'Kills_Sword': kills_sword,
+            'Kills_Bow': kills_bow,
+            'Kills_Wand': kills_wand,
+            
+            # Specific Rewards
+            'AvgRew_Heal_Hea': f"{avg_rew_heal_hea:.2f}",
+            'AvgRew_Combat_War': f"{avg_rew_combat_war:.2f}",
+            'AvgRew_Res_Sco': f"{avg_rew_res_sco:.2f}",
+            
+            # Action Distribution
+            'Act_Move': f"{act_move_pct:.1f}",
+            'Act_Attack': f"{act_attack_pct:.1f}",
+            'Act_Wait': f"{act_wait_pct:.1f}",
+            'Act_Shout': f"{act_shout_pct:.1f}",
+            
+            # Resources
+            'Total_Wood': total_wood,
+            'Total_Iron': total_iron
+        }
+        
+        fieldnames = [
+            'Generation', 'Loss', 'AvgReward', 'Timestamp', 'Season', 'Epsilon', 'Kills', 'CV', 'Gen/h',
+            'Alive_War', 'Alive_Sco', 'Alive_Hea', 
+            'AvgReward_War', 'AvgReward_Sco', 'AvgReward_Hea', 
+            'Kills_Sword', 'Kills_Bow', 'Kills_Wand', 
+            'AvgRew_Heal_Hea', 'AvgRew_Combat_War', 'AvgRew_Res_Sco',
+            'Act_Move', 'Act_Attack', 'Act_Wait', 'Act_Shout',
+            'Total_Wood', 'Total_Iron'
+        ]
+        
+        try:
+            with open(csv_path, 'a', newline='') as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                if not file_exists:
+                    writer.writeheader()
+                writer.writerow(row_data)
+        except Exception as e:
+            print(f"Error saving statistics: {e}")
     
     def run(self) -> None:
         """Main game loop."""
