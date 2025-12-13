@@ -348,6 +348,7 @@ def calculate_metrics(df):
     """Calculate key metrics and anomalies"""
     metrics = {
         'total_generations': len(df),
+        'max_generation': df['Generation'].max() if len(df) > 0 else 0,
         'current_epsilon': df['Epsilon'].iloc[-1],
         'current_loss': df['Loss'].iloc[-1],
         'loss_trend': 'Baisse ✅' if df['Loss'].iloc[-1] < df['Loss'].iloc[0] else 'Hausse ⚠️',

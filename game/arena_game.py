@@ -422,6 +422,7 @@ class ArenaGame:
                 if len(self.loss_history) > 200:
                     self.loss_history.pop(0)
     
+    
     def log_brain_activity(self, message: str) -> None:
         """Log brain activity to file for debugging."""
         try:
@@ -432,9 +433,132 @@ class ArenaGame:
                 f.write(f"[{timestamp}] {message}\n")
         except Exception:
             pass
-    
+
+    def _get_generation_from_file(self, path: str) -> int:
+        """
+        Extract generation number from a brain file.
+        
+        Args:
+            path: Path to the .pth file
+            
+        Returns:
+            int: Generation number, or -1 if extraction fails
+        """
+        try:
+            # We use map_location='cpu' to avoid GPU memory overhead just for checking
+            # We assume the file is a dictionary checkpoint
+            # Using weights_only=False because we need to read the dict structure
+            try:
+                checkpoint = torch.load(path, map_location='cpu', weights_only=False)
+            except TypeError:
+                checkpoint = torch.load(path, map_location='cpu')
+                
+            if isinstance(checkpoint, dict) and 'generation' in checkpoint:
+                return checkpoint['generation']
+        except Exception:
+            pass
+        return -1
+
+    def load_brain(self) -> None:
+        """
+        Smart load: Find the latest available brain checkpoint.
+        Scans all files and inspects their content to find the highest generation.
+        """
+        import re
+        
+        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        model_dir = os.path.join(base_path, "assets", "models")
+        
+        candidates = [] # List of (generation, path, source_type)
+        
+        print("\n🔍 Scanning for save files...")
+        
+        if os.path.exists(model_dir):
+            files = os.listdir(model_dir)
+            
+            # 1. Scan numbered checkpoints (FAST: Trust filename)
+            for filename in files:
+                match = re.match(r"arena_brain_gen_(\d+)\.pth", filename)
+                if match:
+                    gen_num = int(match.group(1))
+                    full_path = os.path.join(model_dir, filename)
+                    candidates.append((gen_num, full_path, "Checkpoint"))
+
+            # 2. Inspect Standard Files (SLOW: Must read content)
+            std_files = ["arena_brain.pth", "arena_brain_backup.pth"]
+            for filename in std_files:
+                if filename in files:
+                    full_path = os.path.join(model_dir, filename)
+                    print(f"   Inspecting {filename}...")
+                    gen_num = self._get_generation_from_file(full_path)
+                    if gen_num > 0:
+                        candidates.append((gen_num, full_path, "Standard"))
+        
+        # Sort by generation descending
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        
+        if not candidates:
+            print("❌ No valid brain files found. Starting fresh (Gen 1).")
+            self.log_brain_activity("No valid brain files found, starting fresh")
+            return
+
+        top_gen, top_path, top_type = candidates[0]
+        print(f"✅ Best candidate found: {os.path.basename(top_path)} (Gen {top_gen})")
+        
+        # Attempt to load the best candidate
+        try:
+            print(f"📂 Loading {os.path.basename(top_path)}...")
+            try:
+                checkpoint = torch.load(top_path, map_location=device, weights_only=False)
+            except TypeError:
+                checkpoint = torch.load(top_path, map_location=device)
+            
+            self.policy_net.load_state_dict(checkpoint['model_state_dict'])
+            self.target_net.load_state_dict(checkpoint['model_state_dict'])
+            
+            # Restore state
+            if 'optimizer_state_dict' in checkpoint:
+                self.trainer.optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+            if 'steps_done' in checkpoint:
+                self.trainer.steps_done = checkpoint['steps_done']
+            if 'generation' in checkpoint:
+                self.generation = checkpoint['generation']
+            if 'kill_history' in checkpoint:
+                self.engine.kill_history = collections.deque(checkpoint['kill_history'], maxlen=200)
+            if 'reward_history' in checkpoint:
+                self.reward_history = collections.deque(checkpoint['reward_history'], maxlen=200)
+            if 'duration_history' in checkpoint:
+                self.duration_history = collections.deque(checkpoint['duration_history'], maxlen=200)
+            if 'global_kills_by_type' in checkpoint:
+                self.engine.global_kills_by_type = checkpoint['global_kills_by_type']
+            if 'hall_of_fame' in checkpoint:
+                self.engine.hall_of_fame = checkpoint['hall_of_fame']
+            if 'action_history' in checkpoint:
+                self.action_history = checkpoint['action_history']
+            if 'current_season' in checkpoint:
+                self.engine.current_season = checkpoint['current_season']
+            if 'auto_season_mode' in checkpoint:
+                self.engine.auto_season_mode = checkpoint['auto_season_mode']
+            if 'season_gens_counter' in checkpoint:
+                self.engine.season_gens_counter = checkpoint['season_gens_counter']
+            if 'cycle_number' in checkpoint:
+                self.engine.cycle_number = checkpoint['cycle_number']
+            if 'complete_cycle_performance' in checkpoint:
+                self.engine.complete_cycle_performance = checkpoint['complete_cycle_performance']
+            if 'gen_loss_history' in checkpoint:
+                self.gen_loss_history = checkpoint['gen_loss_history']
+            
+            print(f"🚀 Simulation resumed at Generation {self.generation}")
+            self.log_brain_activity(f"Successfully loaded brain from {top_path}")
+
+        except Exception as e:
+            print(f"❌ Failed to load {os.path.basename(top_path)}: {e}")
+            self.log_brain_activity(f"Error loading from {top_path}: {e}")
+            # Could implement fallback to next candidate here if needed
+            print("Critical error loading best candidate. Please check file integrity.")
+
     def save_brain(self) -> None:
-        """Save the AI brain to disk."""
+        """Save the AI brain to disk using atomic write pattern."""
         base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         model_dir = os.path.join(base_path, "assets", "models")
         if not os.path.exists(model_dir):
@@ -442,17 +566,17 @@ class ArenaGame:
         
         brain_path = os.path.join(model_dir, "arena_brain.pth")
         backup_path = os.path.join(model_dir, "arena_brain_backup.pth")
+        tmp_path = os.path.join(model_dir, "arena_brain.tmp")
         
-        # Backup existing brain
+        # 1. Backup existing brain before doing anything
         if os.path.exists(brain_path):
             try:
                 import shutil
                 shutil.copy2(brain_path, backup_path)
-                self.log_brain_activity(f"Backed up brain to {backup_path}")
             except Exception as e:
-                self.log_brain_activity(f"Failed to backup brain: {e}")
+                self.log_brain_activity(f"Warning: Failed to backup brain: {e}")
         
-        # Create checkpoint
+        # 2. Create checkpoint dictionary
         checkpoint = {
             'model_state_dict': self.policy_net.state_dict(),
             'optimizer_state_dict': self.trainer.optimizer.state_dict(),
@@ -472,10 +596,25 @@ class ArenaGame:
             'gen_loss_history': self.gen_loss_history
         }
         
-        torch.save(checkpoint, brain_path)
-        self.log_brain_activity(f"Brain saved successfully (Gen {self.generation})")
-        
-        # --- CHECKPOINT SYSTEM ---
+        # 3. Atomic Save: Write to .tmp then rename
+        try:
+            torch.save(checkpoint, tmp_path)
+            
+            # Windows atomic replace is tricky, so we remove then rename
+            if os.path.exists(brain_path):
+                os.remove(brain_path)
+            os.rename(tmp_path, brain_path)
+            
+            self.log_brain_activity(f"Brain saved successfully (Gen {self.generation})")
+            
+        except Exception as e:
+            self.log_brain_activity(f"CRITICAL: Failed to save brain: {e}")
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            return
+
+        # 4. Create Checkpoint (if needed)
+        # We copy the SAFELY saved file, not the memory dict (to save serialization time/risk)
         if self.generation % 50 == 0:
             ckpt_name = f"arena_brain_gen_{self.generation}.pth"
             ckpt_path = os.path.join(model_dir, ckpt_name)
@@ -485,201 +624,9 @@ class ArenaGame:
                 self.log_brain_activity(f"Created checkpoint: {ckpt_name}")
             except Exception as e:
                 self.log_brain_activity(f"Failed to create checkpoint: {e}")
-        # -------------------------
         
         # Save statistics
         self.save_statistics()
-    
-    def save_statistics(self) -> None:
-        """Append current generation statistics to CSV file."""
-        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        stats_path = os.path.join(base_path, "training_stats.csv")
-        
-        try:
-            # Calculate metrics
-            rewards = [a.total_reward for a in self.engine.agents]
-            avg_reward = np.mean(rewards) if rewards else 0
-            max_reward = np.max(rewards) if rewards else 0
-            min_reward = np.min(rewards) if rewards else 0
-            
-            active_agents = len([a for a in self.engine.agents if a.alive])
-            deaths = len(self.engine.agents) - active_agents
-            total_kills = self.engine.current_gen_kills
-            
-            epsilon = self.trainer.get_epsilon()
-            
-            loss = 0.0
-            loss = 0.0
-            if self.gen_loss_history:
-                loss = self.gen_loss_history[-1]
-            elif self.loss_history:
-                 # Fallback if no gen history yet
-                recent_losses = self.loss_history[-10:] if len(self.loss_history) >= 10 else self.loss_history
-                loss_values = [l.item() if isinstance(l, torch.Tensor) else l for l in recent_losses]
-                loss = np.mean(loss_values)
-            
-            # Calculate CV
-            cv = 0.0
-            if len(self.engine.season_rewards_window) >= 5:
-                window_rewards = list(self.engine.season_rewards_window)
-                mean_r = np.mean(window_rewards)
-                std_r = np.std(window_rewards)
-                if mean_r != 0:
-                    cv = std_r / abs(mean_r)
-
-            # Calculate rewards by class
-            war_rewards = [a.total_reward for a in self.engine.agents if a.role == 0]
-            sco_rewards = [a.total_reward for a in self.engine.agents if a.role == 1]
-            hea_rewards = [a.total_reward for a in self.engine.agents if a.role == 2]
-            
-            avg_reward_war = np.mean(war_rewards) if war_rewards else 0
-            avg_reward_sco = np.mean(sco_rewards) if sco_rewards else 0
-            avg_reward_hea = np.mean(hea_rewards) if hea_rewards else 0
-
-            # Calculate detailed kills
-            kills_sword = sum(a.kills_by_type.get(1, 0) for a in self.engine.agents)
-            kills_bow = sum(a.kills_by_type.get(2, 0) for a in self.engine.agents)
-            kills_wand = sum(a.kills_by_type.get(3, 0) for a in self.engine.agents)
-            
-            # Calculate survival by class
-            alive_warriors = sum(1 for a in self.engine.agents if a.alive and a.role == 0)
-            alive_scouts = sum(1 for a in self.engine.agents if a.alive and a.role == 1)
-            alive_healers = sum(1 for a in self.engine.agents if a.alive and a.role == 2)
-            
-            # Calculate specific rewards (New)
-            war_combat_rewards = [a.reward_combat for a in self.engine.agents if a.role == 0]
-            sco_resource_rewards = [a.reward_resource for a in self.engine.agents if a.role == 1]
-            hea_healing_rewards = [a.reward_healing for a in self.engine.agents if a.role == 2]
-            
-            avg_war_combat = np.mean(war_combat_rewards) if war_combat_rewards else 0
-            avg_sco_resource = np.mean(sco_resource_rewards) if sco_resource_rewards else 0
-            avg_hea_healing = np.mean(hea_healing_rewards) if hea_healing_rewards else 0
-            
-            # Action Distribution
-            total_actions = sum(self.action_counts.values())
-            act_dist = {i: 0.0 for i in range(NUM_ACTIONS)}
-            if total_actions > 0:
-                for k, v in self.action_counts.items():
-                    act_dist[k] = (v / total_actions) * 100
-            
-            # Calculate total resources
-            total_wood = sum(a.wood for a in self.engine.agents if a.alive)
-            total_iron = sum(a.iron for a in self.engine.agents if a.alive)
-
-            # Write to CSV
-            file_exists = os.path.exists(stats_path)
-            header = "Timestamp,Generation,Season,SeasonGen,AvgReward,MaxReward,MinReward,Kills,Kills_Sword,Kills_Bow,Kills_Wand,Deaths,ActiveAgents,Alive_War,Alive_Sco,Alive_Hea,Total_Wood,Total_Iron,Duration,Epsilon,Loss,CV,Gen/h,AvgReward_War,AvgReward_Sco,AvgReward_Hea,AvgRew_Combat_War,AvgRew_Res_Sco,AvgRew_Heal_Hea,Act_Move,Act_Attack,Act_Wait,Act_Shout\n"
-            
-            # Check for header mismatch if file exists
-            if file_exists:
-                try:
-                    with open(stats_path, "r") as f:
-                        first_line = f.readline()
-                    if first_line.strip() != header.strip():
-                        # Backup old file
-                        timestamp = int(time.time())
-                        backup_path = stats_path.replace(".csv", f"_backup_{timestamp}.csv")
-                        os.rename(stats_path, backup_path)
-                        print(f"CSV Header mismatch. Backed up old stats to {backup_path}")
-                        file_exists = False
-                except Exception:
-                    pass # Proceed to append or create new
-            
-            with open(stats_path, "a") as f:
-                if not file_exists:
-                    f.write(header)
-                
-                timestamp_str = time.strftime("%Y-%m-%d %H:%M:%S")
-                line = (f"{timestamp_str},{self.generation},{self.engine.current_season},{self.engine.season_gens_counter},"
-                        f"{avg_reward:.4f},{max_reward:.4f},{min_reward:.4f},{total_kills},"
-                        f"{kills_sword},{kills_bow},{kills_wand},"
-                        f"{deaths},{active_agents},"
-                        f"{alive_warriors},{alive_scouts},{alive_healers},"
-                        f"{total_wood},{total_iron},"
-                        f"{self.gen_steps},{epsilon:.4f},{loss:.6f},{cv:.4f},{self.cycles_per_hour:.2f},"
-                        f"{avg_reward_war:.4f},{avg_reward_sco:.4f},{avg_reward_hea:.4f},"
-                        f"{avg_war_combat:.4f},{avg_sco_resource:.4f},{avg_hea_healing:.4f},"
-                        f"{act_dist[0]+act_dist[1]+act_dist[2]+act_dist[3]:.2f},{act_dist[4]:.2f},{act_dist[5]:.2f},{act_dist[6]+act_dist[7]+act_dist[8]:.2f}\n")
-                f.write(line)
-                
-        except Exception as e:
-            self.log_brain_activity(f"Failed to save statistics: {e}")
-    
-    def load_brain(self) -> None:
-        """Load the AI brain from disk if it exists."""
-        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        brain_path = os.path.join(base_path, "assets", "models", "arena_brain.pth")
-        backup_path = os.path.join(base_path, "assets", "models", "arena_brain_backup.pth")
-        
-        self.log_brain_activity(f"Attempting to load brain from {brain_path}")
-        
-        paths_to_try = [brain_path, backup_path]
-        for path in paths_to_try:
-            if not os.path.exists(path):
-                continue
-            
-            try:
-                # Attempt to load with weights_only=False first (compatibility)
-                # If that fails or warns, we might need adjustments, but for now standard load is safest
-                # for complex objects like optimizer state.
-                try:
-                    checkpoint = torch.load(path, map_location=device, weights_only=False)
-                except TypeError:
-                    # Fallback for older PyTorch versions that don't support weights_only
-                    checkpoint = torch.load(path, map_location=device)
-                
-                if isinstance(checkpoint, dict) and 'model_state_dict' in checkpoint:
-                    try:
-                        self.policy_net.load_state_dict(checkpoint['model_state_dict'])
-                        self.target_net.load_state_dict(checkpoint['model_state_dict'])
-                    except RuntimeError as e:
-                        print(f"⚠️ Brain Architecture Mismatch: {e}")
-                        print("Starting fresh brain (Gen 1) with new architecture.")
-                        self.log_brain_activity("Brain architecture mismatch - starting fresh")
-                        return
-                    
-                    # Restore state
-                    if 'optimizer_state_dict' in checkpoint:
-                        self.trainer.optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-                    if 'steps_done' in checkpoint:
-                        self.trainer.steps_done = checkpoint['steps_done']
-                    if 'generation' in checkpoint:
-                        self.generation = checkpoint['generation']
-                    if 'kill_history' in checkpoint:
-                        self.engine.kill_history = collections.deque(checkpoint['kill_history'], maxlen=200)
-                    if 'reward_history' in checkpoint:
-                        self.reward_history = collections.deque(checkpoint['reward_history'], maxlen=200)
-                    if 'duration_history' in checkpoint:
-                        self.duration_history = collections.deque(checkpoint['duration_history'], maxlen=200)
-                    if 'global_kills_by_type' in checkpoint:
-                        self.engine.global_kills_by_type = checkpoint['global_kills_by_type']
-                    if 'hall_of_fame' in checkpoint:
-                        self.engine.hall_of_fame = checkpoint['hall_of_fame']
-                    if 'action_history' in checkpoint:
-                        self.action_history = checkpoint['action_history']
-                    if 'current_season' in checkpoint:
-                        self.engine.current_season = checkpoint['current_season']
-                    if 'auto_season_mode' in checkpoint:
-                        self.engine.auto_season_mode = checkpoint['auto_season_mode']
-                    if 'season_gens_counter' in checkpoint:
-                        self.engine.season_gens_counter = checkpoint['season_gens_counter']
-                    if 'cycle_number' in checkpoint:
-                        self.engine.cycle_number = checkpoint['cycle_number']
-                    if 'complete_cycle_performance' in checkpoint:
-                        self.engine.complete_cycle_performance = checkpoint['complete_cycle_performance']
-                    if 'gen_loss_history' in checkpoint:
-                        self.gen_loss_history = checkpoint['gen_loss_history']
-                    
-                    print(f"Brain & Stats loaded from {path} (Gen {self.generation})")
-                    self.log_brain_activity(f"Successfully loaded brain from {path}")
-                    return
-                
-            except Exception as e:
-                print(f"ERROR: Could not load brain from {path} ({e})")
-                self.log_brain_activity(f"Error loading from {path}: {e}")
-        
-        print("No valid brain found, starting fresh.")
-        self.log_brain_activity("No valid brain found, starting fresh")
     
     def run(self) -> None:
         """Main game loop."""

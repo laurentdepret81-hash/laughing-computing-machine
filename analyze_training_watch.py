@@ -117,7 +117,7 @@ def main_watch():
                     
                     # Summary
                     print(f"\n📈 Statistiques actuelles:")
-                    print(f"   • Générations: {metrics['total_generations']}")
+                    print(f"   • Génération Actuelle: {metrics['max_generation']} (Données: {metrics['total_generations']})")
                     print(f"   • Epsilon: {metrics['current_epsilon']:.3f}")
                     print(f"   • Loss: {metrics['current_loss']:.1f}")
                     print(f"   • Survie moyenne: {metrics['avg_survival_rate']:.1f}%")

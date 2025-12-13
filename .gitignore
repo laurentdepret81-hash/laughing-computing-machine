@@ -11,6 +11,8 @@ __pycache__/
 
 # Models (Large binary files)
 # assets/models/*.pth
+assets/models/arena_brain_gen_*.pth
+test_models/
 
 # Local Environment
 .env
