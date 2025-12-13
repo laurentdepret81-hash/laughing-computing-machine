@@ -419,9 +419,11 @@ def calculate_metrics(df):
     # Check if Autumn is dominating too much
     if 'Autumn' in season_stats:
         autumn_reward = season_stats['Autumn']['avg_reward']
-        other_avg = sum(season_stats[s]['avg_reward'] for s in season_stats if s != 'Autumn') / 3
-        if other_avg > 0 and autumn_reward > other_avg * 3:
-            anomalies.append(f"🟠 Automne domine trop (x{autumn_reward/other_avg:.1f} les autres saisons)")
+        other_seasons = [s for s in season_stats if s != 'Autumn']
+        if other_seasons:
+            other_avg = sum(season_stats[s]['avg_reward'] for s in other_seasons) / len(other_seasons)
+            if other_avg > 0 and autumn_reward > other_avg * 3:
+                anomalies.append(f"🟠 Automne domine trop (x{autumn_reward/other_avg:.1f} les autres saisons)")
     
     if not anomalies:
         anomalies.append("🟢 Aucune anomalie détectée")

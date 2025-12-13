@@ -323,17 +323,17 @@ class GameEngine:
                     if tile == TILE_WOOD:
                         agent.wood += 1
                         self.env.grid[nx, ny] = TILE_EMPTY
-                        reward += 10 # Buffed to 10 (Scarcity Value)
+                        reward += 5 # Nerfed to 5 (Scarcity Value)
                         if agent.role == ROLE_SCOUT:
-                            reward += 5  # Bonus 5 = Total 15 pts (Nerfed from 10)
+                            reward += 2  # Bonus 2 = Total 7 pts (Nerfed from 15)
 
                         agent.reward_resource += reward
                     elif tile == TILE_IRON:
                         agent.iron += 1
                         self.env.grid[nx, ny] = TILE_EMPTY
-                        reward += 10 # Buffed to 10
+                        reward += 5 # Nerfed to 5
                         if agent.role == ROLE_SCOUT:
-                            reward += 5  # Total 15 pts (Nerfed from 10)
+                            reward += 2  # Total 7 pts
 
                         agent.reward_resource += reward
                     elif tile == TILE_POTION_HEALTH:
@@ -463,8 +463,8 @@ class GameEngine:
         if target:
             if isinstance(target, Predator):
                 target.hp -= damage
-                reward = 40  # Buffed from 20 (Encourage aggression)
-                agent.reward_combat += 40
+                reward = 80  # Buffed from 40 (Encourage aggression)
+                agent.reward_combat += 80
                 if target.hp <= 0:
                     target.alive = False
                     self.spatial_grid.remove(target)
