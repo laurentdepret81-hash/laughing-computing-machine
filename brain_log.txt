@@ -1941,3 +1941,14 @@
 [2025-12-13 16:59:50] Brain saved successfully (Gen 959)
 [2025-12-13 17:01:05] Brain saved successfully (Gen 960)
 [2025-12-13 17:02:19] Brain saved successfully (Gen 961)
+[2025-12-13 17:03:33] Brain saved successfully (Gen 962)
+[2025-12-13 17:04:50] Brain saved successfully (Gen 963)
+[2025-12-13 17:05:07] Brain saved successfully (Gen 964)
+[2025-12-13 17:05:16] Successfully loaded brain from C:\Users\laure\lolo_python\Jeux\arena_of_life\assets\models\arena_brain.pth
+[2025-12-13 17:05:28] Brain saved successfully (Gen 964)
+[2025-12-13 17:08:43] Successfully loaded brain from C:\Users\laure\lolo_python\Jeux\arena_of_life\assets\models\arena_brain.pth
+[2025-12-13 17:09:12] Brain saved successfully (Gen 964)
+[2025-12-13 17:11:31] Successfully loaded brain from C:\Users\laure\lolo_python\Jeux\arena_of_life\assets\models\arena_brain.pth
+[2025-12-13 17:12:01] Brain saved successfully (Gen 964)
+[2025-12-13 17:12:34] Brain saved successfully (Gen 965)
+[2025-12-13 17:13:05] Brain saved successfully (Gen 966)

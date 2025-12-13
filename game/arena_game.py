@@ -20,7 +20,7 @@ from config.constants import (
     device, Transition, VISION_RANGE, SEASON_CYCLE,
     MIN_GENS_PER_SEASON, MAX_GENS_PER_SEASON,
     ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION,
-    ROLE_WARRIOR, ROLE_SCOUT, ROLE_HEALER,
+    ROLE_WARRIOR, ROLE_SCOUT, ROLE_HEALER, NUM_AGENTS,
     WEAPON_SWORD, WEAPON_BOW, WEAPON_WAND,
     ACTION_UP, ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT, ACTION_ATTACK, ACTION_WAIT
 )
@@ -634,7 +634,7 @@ class ArenaGame:
     def save_statistics(self) -> None:
         """
         Calculates and saves detailed statistics to training_stats.csv.
-        Resolves AttributeError by implementing the missing method.
+        Matches the exact schema of the existing file to prevent corruption.
         """
         import csv
         from datetime import datetime
@@ -646,7 +646,7 @@ class ArenaGame:
         # 1. Calculate Aggregated Metrics
         
         # Loss
-        avg_loss = self.gen_loss_history[-1] if self.gen_loss_history else 0
+        avg_loss = self.gen_loss_history[-1] if self.gen_loss_history else 0.0
         
         # CV (Coefficient of Variation)
         cv = 0.0
@@ -663,6 +663,13 @@ class ArenaGame:
         alive_war = sum(1 for a in warriors if a.alive)
         alive_sco = sum(1 for a in scouts if a.alive)
         alive_hea = sum(1 for a in healers if a.alive)
+        active_agents = alive_war + alive_sco + alive_hea
+        deaths = NUM_AGENTS - active_agents
+        
+        # Rewards Min/Max
+        all_rewards = [a.total_reward for a in self.engine.agents]
+        max_reward = max(all_rewards) if all_rewards else 0.0
+        min_reward = min(all_rewards) if all_rewards else 0.0
         
         # Helper for averages
         def safe_avg(lst, attr_func):
@@ -700,62 +707,58 @@ class ArenaGame:
         total_wood = sum(a.wood for a in self.engine.agents)
         total_iron = sum(a.iron for a in self.engine.agents)
         
-        # Create Row Data
+        # Create Row Data (Matching EXACTLY the old CSV structure)
+        # Header: Timestamp,Generation,Season,SeasonGen,AvgReward,MaxReward,MinReward,Kills,Kills_Sword,Kills_Bow,Kills_Wand,Deaths,ActiveAgents,Alive_War,Alive_Sco,Alive_Hea,Total_Wood,Total_Iron,Duration,Epsilon,Loss,CV,Gen/h,AvgReward_War,AvgReward_Sco,AvgReward_Hea,AvgRew_Combat_War,AvgRew_Res_Sco,AvgRew_Heal_Hea,Act_Move,Act_Attack,Act_Wait,Act_Shout
+        
         row_data = {
-            'Generation': self.generation,
-            'Loss': f"{avg_loss:.5f}",
-            'AvgReward': f"{self.reward_history[-1]:.2f}" if self.reward_history else "0.00",
             'Timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            'Generation': self.generation,
             'Season': self.engine.current_season,
-            'Epsilon': f"{self.trainer.get_epsilon():.4f}",
+            'SeasonGen': self.engine.season_gens_counter,
+            'AvgReward': f"{self.reward_history[-1]:.4f}" if self.reward_history else "0.0000",
+            'MaxReward': f"{max_reward:.4f}",
+            'MinReward': f"{min_reward:.4f}",
             'Kills': self.engine.current_gen_kills,
-            'CV': f"{cv:.4f}",
-            'Gen/h': f"{self.cycles_per_hour:.1f}",
-            
-            # Class Survival
-            'Alive_War': alive_war,
-            'Alive_Sco': alive_sco,
-            'Alive_Hea': alive_hea,
-            
-            # Class Rewards (General)
-            'AvgReward_War': f"{avg_reward_war:.2f}",
-            'AvgReward_Sco': f"{avg_reward_sco:.2f}",
-            'AvgReward_Hea': f"{avg_reward_hea:.2f}",
-            
-            # Weapon Efficiency
             'Kills_Sword': kills_sword,
             'Kills_Bow': kills_bow,
             'Kills_Wand': kills_wand,
-            
-            # Specific Rewards
-            'AvgRew_Heal_Hea': f"{avg_rew_heal_hea:.2f}",
-            'AvgRew_Combat_War': f"{avg_rew_combat_war:.2f}",
-            'AvgRew_Res_Sco': f"{avg_rew_res_sco:.2f}",
-            
-            # Action Distribution
-            'Act_Move': f"{act_move_pct:.1f}",
-            'Act_Attack': f"{act_attack_pct:.1f}",
-            'Act_Wait': f"{act_wait_pct:.1f}",
-            'Act_Shout': f"{act_shout_pct:.1f}",
-            
-            # Resources
+            'Deaths': deaths,
+            'ActiveAgents': active_agents,
+            'Alive_War': alive_war,
+            'Alive_Sco': alive_sco,
+            'Alive_Hea': alive_hea,
             'Total_Wood': total_wood,
-            'Total_Iron': total_iron
+            'Total_Iron': total_iron,
+            'Duration': self.gen_steps,  # Assuming Duration was steps
+            'Epsilon': f"{self.trainer.get_epsilon():.4f}",
+            'Loss': f"{avg_loss:.6f}",
+            'CV': f"{cv:.4f}",
+            'Gen/h': f"{self.cycles_per_hour:.2f}",
+            'AvgReward_War': f"{avg_reward_war:.4f}",
+            'AvgReward_Sco': f"{avg_reward_sco:.4f}",
+            'AvgReward_Hea': f"{avg_reward_hea:.4f}",
+            'AvgRew_Combat_War': f"{avg_rew_combat_war:.4f}",
+            'AvgRew_Res_Sco': f"{avg_rew_res_sco:.4f}",
+            'AvgRew_Heal_Hea': f"{avg_rew_heal_hea:.4f}",
+            'Act_Move': f"{act_move_pct:.2f}",
+            'Act_Attack': f"{act_attack_pct:.2f}",
+            'Act_Wait': f"{act_wait_pct:.2f}",
+            'Act_Shout': f"{act_shout_pct:.2f}"
         }
         
         fieldnames = [
-            'Generation', 'Loss', 'AvgReward', 'Timestamp', 'Season', 'Epsilon', 'Kills', 'CV', 'Gen/h',
-            'Alive_War', 'Alive_Sco', 'Alive_Hea', 
-            'AvgReward_War', 'AvgReward_Sco', 'AvgReward_Hea', 
-            'Kills_Sword', 'Kills_Bow', 'Kills_Wand', 
-            'AvgRew_Heal_Hea', 'AvgRew_Combat_War', 'AvgRew_Res_Sco',
-            'Act_Move', 'Act_Attack', 'Act_Wait', 'Act_Shout',
-            'Total_Wood', 'Total_Iron'
+            'Timestamp', 'Generation', 'Season', 'SeasonGen', 'AvgReward', 'MaxReward', 'MinReward',
+            'Kills', 'Kills_Sword', 'Kills_Bow', 'Kills_Wand', 'Deaths', 'ActiveAgents',
+            'Alive_War', 'Alive_Sco', 'Alive_Hea', 'Total_Wood', 'Total_Iron', 'Duration',
+            'Epsilon', 'Loss', 'CV', 'Gen/h', 'AvgReward_War', 'AvgReward_Sco', 'AvgReward_Hea',
+            'AvgRew_Combat_War', 'AvgRew_Res_Sco', 'AvgRew_Heal_Hea',
+            'Act_Move', 'Act_Attack', 'Act_Wait', 'Act_Shout'
         ]
         
         try:
             with open(csv_path, 'a', newline='') as f:
                 writer = csv.DictWriter(f, fieldnames=fieldnames)
+                # Only write header if file is empty (should usually exist)
                 if not file_exists:
                     writer.writeheader()
                 writer.writerow(row_data)
