@@ -19,15 +19,23 @@ class Predator:
         self.color = (255, 0, 0) # Red
         self.hp = 140 # Buffed to match Agents (Boss Mode)
         self.max_hp = 140
-        self.damage = 20 # Significantly increased
+        self.damage = 14 # Nerfed from 20 (Balance adjustment)
         self.alive = True
         self.weapon = WEAPON_FISTS # Visual only
+        self.tick_counter = 0 # For speed control
+
         
     def update(self, agents, env):
         """
         Move towards nearest alive agent and attack.
         """
         if not self.alive: return
+        
+        # FATIGUE MECHANIC: Predators only move every 2nd tick
+        self.tick_counter += 1
+        if self.tick_counter % 2 != 0:
+            return
+
         
         # Find nearest agent
         target = None

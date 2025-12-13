@@ -67,13 +67,15 @@ class Agent:
             self.color = (50, 100, 255)  # Blue
             self.weapon = WEAPON_SWORD
         elif self.role == ROLE_SCOUT:
+            self.max_hp = 120 # Buffed from 100 (Balance)
             self.stamina = 150  # Balanced (was 200, too much)
             self.precision = 20
             self.color = (255, 255, 50)  # Yellow
             self.weapon = WEAPON_BOW
         elif self.role == ROLE_HEALER:
             self.magic = 15  # Support role, not DPS (was 25)
-            self.max_hp = 80
+            self.max_hp = 100 # Buffed from 80 (Balance)
+
             self.color = (50, 255, 50)  # Green
             self.weapon = WEAPON_WAND
         else:

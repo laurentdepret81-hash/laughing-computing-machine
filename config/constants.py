@@ -156,7 +156,7 @@ HEALER_PASSIVE_BASE_HEAL = 8 # Base HP restored by Healer passive
 # COMMUNICATION
 # ==========================================
 COMM_AUDIBLE_RANGE = 15      # Max distance to hear a shout (Tiles)
-REWARD_SHOUT_SUCCESS = 0.3   # Reward for useful, heard communication
+REWARD_SHOUT_SUCCESS = 2.0   # Reward for useful, heard communication (Buffed from 0.3)
 REWARD_SHOUT_FAIL = -0.05    # Penalty for useless/wrong context shout
 REWARD_SHOUT_ISOLATED = -0.1 # Penalty for shouting to no one
 

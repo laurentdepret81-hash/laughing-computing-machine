@@ -325,14 +325,16 @@ class GameEngine:
                         self.env.grid[nx, ny] = TILE_EMPTY
                         reward += 10 # Buffed to 10 (Scarcity Value)
                         if agent.role == ROLE_SCOUT:
-                            reward += 10  # Bonus 10 = Total 20 pts
+                            reward += 5  # Bonus 5 = Total 15 pts (Nerfed from 10)
+
                         agent.reward_resource += reward
                     elif tile == TILE_IRON:
                         agent.iron += 1
                         self.env.grid[nx, ny] = TILE_EMPTY
                         reward += 10 # Buffed to 10
                         if agent.role == ROLE_SCOUT:
-                            reward += 10  # Total 20 pts
+                            reward += 5  # Total 15 pts (Nerfed from 10)
+
                         agent.reward_resource += reward
                     elif tile == TILE_POTION_HEALTH:
                         agent.hp = min(agent.max_hp, agent.hp + POTION_HEAL_AMOUNT + agent.magic)
@@ -518,7 +520,8 @@ class GameEngine:
                     allies_healed += 1
         
         if allies_healed > 0:
-            return allies_healed * 20  # Increased reward from 10 to 20 per ally healed
+            return allies_healed * 30  # Increased reward from 20 to 30 per ally healed
+
         return 0
     
     def _manhattan_distance(self, x1: int, y1: int, x2: int, y2: int) -> int:
