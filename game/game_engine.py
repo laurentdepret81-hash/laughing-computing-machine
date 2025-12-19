@@ -370,8 +370,9 @@ class GameEngine:
         # Shout / Communicate
         elif action in [ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION]:
             cost = 2
-            if agent.stamina >= cost:
+            if agent.stamina >= cost and agent.shout_cooldown == 0:
                 agent.stamina -= cost
+                agent.shout_cooldown = 10  # Set cooldown to 10 steps
                 
                 # Context-Aware Reward Calculation
                 shout_reward, context_valid = self._check_shout_context(agent, action)
@@ -387,12 +388,17 @@ class GameEngine:
                     'shout_type': action
                 }
             else:
-                reward -= 0.1 # Penalty for trying to shout without stamina
+                reward -= 0.1 # Penalty for trying to shout without stamina or on cooldown
+        
         # Healer Passive: Heal Nearby Allies
         if agent.role == ROLE_HEALER and agent.alive:
             heal_reward = self._handle_healer_passive(agent, alive_agents)
             reward += heal_reward
             agent.reward_healing += heal_reward
+        
+        # Decrement cooldown
+        if agent.shout_cooldown > 0:
+            agent.shout_cooldown -= 1
         
         agent.steps_alive += 1
         return reward, kill_event
@@ -463,16 +469,23 @@ class GameEngine:
         if target:
             if isinstance(target, Predator):
                 target.hp -= damage
-                reward = 80  # Buffed from 40 (Encourage aggression)
-                agent.reward_combat += 80
+                
+                # REWARD: Damage Dealt (Consistency > Luck)
+                # 5 pts per hit to encourage fighting even if no kill
+                reward = 5 
+                agent.reward_combat += reward
+                
                 if target.hp <= 0:
                     target.alive = False
                     self.spatial_grid.remove(target)
-                    reward = 500  # Kill Predator (Jackpot)
-                    if agent.role == ROLE_WARRIOR:
-                        reward += 200  # Warrior Bonus (Specialist)
                     
-                    agent.reward_combat += reward
+                    # REWARD: Kill (Capped to avoid "Lottery")
+                    kill_bonus = 100 # Capped from 500
+                    if agent.role == ROLE_WARRIOR:
+                        kill_bonus += 200  # Warrior Bonus (Specialist) remains high
+                    
+                    reward += kill_bonus
+                    agent.reward_combat += kill_bonus
                     
                     # Track kills
                     agent.kills += 1
@@ -520,7 +533,7 @@ class GameEngine:
                     allies_healed += 1
         
         if allies_healed > 0:
-            return allies_healed * 30  # Increased reward from 20 to 30 per ally healed
+            return allies_healed * 2  # MEGA NERF: 30 -> 2 (Prevent AFK farming)
 
         return 0
     
@@ -574,11 +587,17 @@ class GameEngine:
                     break
                     
         elif shout_type == ACTION_CRI_HEAL:
-            # Valid if injured OR is a Healer advertising
+            # Valid if injured OR is a Healer advertising to an INJURED ally nearby
             if agent.hp < (agent.max_hp * 0.5):
                 context_valid = True
             elif agent.role == ROLE_HEALER:
-                context_valid = True
+                # Must have an injured ally within short range to justify shouting "HEAL HERE"
+                nearby = self.spatial_grid.get_entities_in_range(agent.x, agent.y, 5) # Short range check
+                for entity in nearby:
+                    if isinstance(entity, Agent) and entity is not agent and entity.alive:
+                        if entity.hp < entity.max_hp * 0.8: # Ally is actually hurt
+                            context_valid = True
+                            break
                 
         elif shout_type == ACTION_CRI_POTION:
             # Valid if Potion nearby

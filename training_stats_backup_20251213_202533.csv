@@ -1,3 +1,0 @@
-Timestamp,Generation,Season,SeasonGen,AvgReward,MaxReward,MinReward,Kills,Kills_Sword,Kills_Bow,Kills_Wand,Deaths,ActiveAgents,Alive_War,Alive_Sco,Alive_Hea,Total_Wood,Total_Iron,Duration,Epsilon,Loss,CV,Gen/h,AvgReward_War,AvgReward_Sco,AvgReward_Hea,AvgRew_Combat_War,AvgRew_Res_Sco,AvgRew_Heal_Hea,Act_Move,Act_Attack,Act_Wait,Act_Shout
-2025-12-13 20:23:30,1079,Autumn,84,670.0042,1814.5311,141.1680,2,2,0,0,47,3,2,0,1,1135,181,2000,0.7773,6.731032,0.0000,0.00,547.0846,554.6746,810.3411,152.0000,138.6000,28.6957,52.24,8.88,9.94,28.94
-2025-12-13 20:24:23,1080,Autumn,84,670.0042,2384.0066,86.1609,4,4,0,0,32,18,9,4,5,1656,215,1900,0.7769,6.731032,0.0000,0.00,742.7980,815.0208,879.7319,189.0909,240.1714,8.5714,53.94,8.87,9.76,27.43

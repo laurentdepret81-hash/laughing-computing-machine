@@ -63,7 +63,7 @@ NUM_AGENTS = 50 # Reduced from 100 to make room for Predators
 PREDATORS_BY_SEASON = {
     0: 10,  # Spring: Baseline
     1: 10,  # Summer: High threat + scarce resources (Reduced from 12)
-    2: 8,   # Autumn: Easy mode (Balanced: Was 5)
+    2: 12,  # Autumn: Resource rich but DANGEROUS (Buffed from 8)
     3: 8    # Winter: Survival challenge (Reduced from 12)
 }
 
@@ -149,14 +149,14 @@ Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state'
 POTION_HEAL_AMOUNT = 30      # HP restored by Red Potion
 POTION_STAMINA_AMOUNT = 30   # Stamina restored by Blue Potion
 POTION_MAGIC_AMOUNT = 2      # Magic Power gained by Purple Potion (Buffed from 1)
-SWORD_DAMAGE_BASE = 18       # Base damage for Sword (Buffed from 14 for 2-shot potential)
-HEALER_PASSIVE_BASE_HEAL = 8 # Base HP restored by Healer passive
+SWORD_DAMAGE_BASE = 24       # Base damage for Sword (Buffed from 18, 2-shot kill potential)
+HEALER_PASSIVE_BASE_HEAL = 12 # Base HP restored by Healer passive (Buffed from 8)
 
 # ==========================================
 # COMMUNICATION
 # ==========================================
-COMM_AUDIBLE_RANGE = 15      # Max distance to hear a shout (Tiles)
-REWARD_SHOUT_SUCCESS = 10.0   # Reward for useful, heard communication (Buffed from 2.0 to 10.0)
+COMM_AUDIBLE_RANGE = 45      # Max distance to hear a shout (Tiles) - TRIPLED (was 15)
+REWARD_SHOUT_SUCCESS = 20.0   # Reward for useful, heard communication (DOUBLED from 10.0)
 REWARD_SHOUT_FAIL = -0.05    # Penalty for useless/wrong context shout
 REWARD_SHOUT_ISOLATED = -0.1 # Penalty for shouting to no one
 
@@ -192,8 +192,8 @@ SEASON_PRESETS = {
         'icon': '🔥'
     },
     SEASON_AUTUMN: {
-        'wood_regrowth': 0.020,  # Reduced (was 0.030)
-        'potion_spawn': 0.00010,  # Frequent
+        'wood_regrowth': 0.016,  # NERFED (was 0.020) - Closer to Spring
+        'potion_spawn': 0.00006,  # NERFED (was 0.00010) - Less flooding
         'gen_timeout': 2000,
         'color': (255, 150, 50),  # Orange
         'icon': '🍂'

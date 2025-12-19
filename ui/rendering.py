@@ -16,7 +16,8 @@ from config.constants import (
     WEAPON_SWORD, WEAPON_BOW, WEAPON_WAND, WEAPON_FISTS,
     ACTION_CRI_DANGER, ACTION_CRI_HEAL, ACTION_CRI_POTION,
     device,
-    POTION_HEAL_AMOUNT, POTION_STAMINA_AMOUNT, POTION_MAGIC_AMOUNT, SWORD_DAMAGE_BASE, HEALER_PASSIVE_BASE_HEAL
+    POTION_HEAL_AMOUNT, POTION_STAMINA_AMOUNT, POTION_MAGIC_AMOUNT, SWORD_DAMAGE_BASE, HEALER_PASSIVE_BASE_HEAL,
+    PREDATORS_BY_SEASON, COMM_AUDIBLE_RANGE, REWARD_SHOUT_SUCCESS
 )
 
 
@@ -505,7 +506,7 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
     explanation_lines = [
         ("Sp: Balanced (Baseline, 10 Preds)", (100, 255, 100)),
         ("Su: Heat (Rare Potions, 10 Preds)", (255, 200, 50)),
-        ("Au: Abundant (+33% Wood, +100% Potions, 8 Preds)", (255, 150, 50)),
+        (f"Au: Scarce but Viable (+% Wood, 12 Preds)", (255, 150, 50)),
         ("Wi: Survival (-33% Wood, -47% Time, 8 Preds)", (150, 200, 255))
     ]
     
@@ -581,12 +582,12 @@ def draw_ui(screen: pygame.Surface, font: pygame.font.Font, title_font: pygame.f
         ("- MAG: Wand Dmg + Heal (Healer)", (200, 200, 200)),
         ("REWARDS (COLLECTIVE):", (255, 255, 0)),
         ("- Team Share: 1% of ALL rewards!", (100, 255, 100)),
-        ("- Predator Kill: +500 (+200 War)", (255, 100, 100)),
-        ("- Predator Hit: +80 (Aggression)", (255, 100, 100)),
+        ("- Predator Kill: +100 (+200 War)", (255, 100, 100)),
+        ("- Predator Hit: +5 (Damage)", (255, 100, 100)),
         ("- Resources: +5 (+2 Scout)", (255, 255, 50)),
-        ("- Magic Potion: +20 (+50 Healer)", (50, 255, 50)),
-        (f"- Healer Aura: +20 per Ally", (50, 255, 50)),
-        ("- Shout: +10 (Success) / -0.1 (Fail)", (180, 180, 180)),
+        ("- Posion Magic: +20 (+50 Healer)", (50, 255, 50)),
+        (f"- Healer Aura: +2 per Ally", (50, 255, 50)),
+        (f"- Shout: +{int(REWARD_SHOUT_SUCCESS)} (Success) / -0.1 (Fail)", (180, 180, 180)),
         ("- Survival: +0.2/step", (180, 180, 180)),
         ("- Wall hit: -0.1", (180, 180, 180)),
         ("- Death: -100", (180, 180, 180))

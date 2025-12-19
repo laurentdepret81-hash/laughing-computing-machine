@@ -67,14 +67,14 @@ class Agent:
             self.color = (50, 100, 255)  # Blue
             self.weapon = WEAPON_SWORD
         elif self.role == ROLE_SCOUT:
-            self.max_hp = 120 # Buffed from 100 (Balance)
+            self.max_hp = 130 # Buffed from 120 (Survival Boost)
             self.stamina = 150  # Balanced (was 200, too much)
             self.precision = 20
             self.color = (255, 255, 50)  # Yellow
             self.weapon = WEAPON_BOW
         elif self.role == ROLE_HEALER:
             self.magic = 15  # Support role, not DPS (was 25)
-            self.max_hp = 100 # Buffed from 80 (Balance)
+            self.max_hp = 115 # Buffed from 100 (Survival Boost)
 
             self.color = (50, 255, 50)  # Green
             self.weapon = WEAPON_WAND
@@ -100,8 +100,7 @@ class Agent:
         
         # LSTM Hidden State (h_0, c_0)
         # Initialized to None, will be created by network on first pass
-        # LSTM Hidden State (h_0, c_0)
-        # Initialized to None, will be created by network on first pass
+
         self.hidden_state = None
         
         # Inspection Data
@@ -112,6 +111,8 @@ class Agent:
         self.reward_combat = 0.0
         self.reward_resource = 0.0
         self.reward_shout = 0.0
+        
+        self.shout_cooldown = 0
         
     def get_internal_state_numpy(self) -> np.ndarray:
         """
@@ -162,7 +163,7 @@ class Agent:
         else:
             view = env.get_view(self.x, self.y, VISION_RANGE)
             
-        view = view / 4.0 
+        view = view / 7.0  # Normalize by max tile ID (7)
         
         # 2. Stats (8)
         stats = self.get_internal_state_numpy()

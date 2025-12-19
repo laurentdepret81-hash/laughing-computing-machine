@@ -193,13 +193,12 @@ class Environment:
                     if tile == TILE_WALL:
                         blocked = True
                         break
-                    if tile == TILE_WOOD:
-                        range_penalty += 1
+                    # Forest penalty removed for consistency with Batch View (Turbo Mode)
             
                 if not blocked:
                     # Check range limit
                     dist = abs(dx) + abs(dy)
-                    if dist - range_penalty <= radius:
+                    if dist <= radius:
                         view[center + dx, center + dy] = self.grid[target_x, target_y]
         
         return view.flatten()

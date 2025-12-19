@@ -87,28 +87,7 @@ class ArenaGame:
         # Load brain and spawn initial entities
         self.load_brain()
         
-        # --- NEW BALANCE PATCH RESET (ONE-TIME) ---
-        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        flag_path = os.path.join(base_path, "assets", "patch_v2_applied.flag")
-        
-        if not os.path.exists(flag_path):
-            # First time running with new patch: RESET EVERYTHING
-            self.generation = 1
-            self.engine.hall_of_fame = []
-            self.engine.kill_history.clear()
-            self.reward_history.clear()
-            self.duration_history.clear()
-            self.gen_loss_history.clear()
-            self.action_history.clear()
-            self.engine.global_kills_by_type = {k: 0 for k in self.engine.global_kills_by_type}
-            self.trainer.steps_done = 0  # Reset exploration
-            
-            print("!! BALANCE PATCH APPLIED: Stats & Brain History Wiped (One-Time) !!")
-            
-            # Create flag file
-            with open(flag_path, 'w') as f:
-                f.write("Update V2 Applied - Do not delete unless full reset desired.")
-        # -------------------------------
+        # --- MIGRATION DONE ---
 
         self.engine.spawn_agents()
         self.engine.spawn_predators()
@@ -474,7 +453,7 @@ class ArenaGame:
         
         candidates = [] # List of (generation, path, source_type)
         
-        print("\n🔍 Scanning for save files...")
+        print("\n>> Scanning for save files...")
         
         if os.path.exists(model_dir):
             files = os.listdir(model_dir)

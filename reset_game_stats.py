@@ -26,6 +26,14 @@ def reset_stats_keep_brain():
     else:
         print("[INFO] No CSV found to reset.")
 
+    # 1.5 CLEAR PATCH FLAGS (To allow Epsilon Boost to re-trigger)
+    flag_files = ["patch_v2_applied.flag", "epsilon_boost_v1.flag", "epsilon_boost_v2.flag"]
+    for fname in flag_files:
+        fpath = os.path.join(base_path, "assets", fname)
+        if os.path.exists(fpath):
+            os.remove(fpath)
+            print(f"[INFO] Cleared flag: {fname}")
+
     # 2. HANDLE BRAIN (Reset Metadata, Keep Weights)
     brain_files = [brain_path, os.path.join(model_dir, "arena_brain_backup.pth")]
     
